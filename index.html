@@ -1174,12 +1174,6 @@
     inp.setAttribute('spellcheck', 'false');
     inp.setAttribute('enterkeyhint', 'next');
     inp.setAttribute('maxlength', '12');
-    if (field === 'weight') {
-      inp.setAttribute('inputmode', 'decimal');
-    } else if (field === 'reps' || field === 'sets') {
-      inp.setAttribute('inputmode', 'numeric');
-      inp.setAttribute('pattern', '[0-9]*');
-    }
     inp.value = value || '';
     return inp;
   }

@@ -1,5 +1,5 @@
 /* 운동일지 — 앱 셸 오프라인 캐시 (외부 요청 없음) */
-var CACHE = 'wlog-v7';
+var CACHE = 'wlog-v8';
 var SHELL = [
   './',
   './index.html',
