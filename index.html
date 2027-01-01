@@ -508,76 +508,6 @@
     flex:none;
   }
 
-  /* ---------- 키보드 보조 바 ---------- */
-  .kb-bar{
-    position:fixed;
-    left:0;right:0;bottom:0;
-    z-index:45;
-    background:var(--bg);
-    border-top:1px solid var(--line);
-    box-shadow:0 -6px 18px rgba(17,24,39,.06);
-    padding:8px 0;
-  }
-  .kb-bar.is-flush{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));}
-  .kb-inner{
-    width:100%;
-    max-width:480px;
-    margin:0 auto;
-    padding:0 var(--pad);
-    display:flex;
-    align-items:center;
-    gap:8px;
-  }
-  .kb-label{
-    flex:1 1 auto;
-    min-width:0;
-    font-size:13px;
-    font-weight:600;
-    letter-spacing:-0.01em;
-    color:var(--muted);
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  .kb-done{
-    flex:none;
-    min-height:44px;
-    padding:0 14px;
-    border:1px solid var(--line);
-    border-radius:999px;
-    background:var(--bg);
-    font-size:14px;
-    font-weight:600;
-    letter-spacing:-0.01em;
-    color:var(--ink);
-    white-space:nowrap;
-    touch-action:manipulation;
-    -webkit-user-select:none;
-    user-select:none;
-  }
-  .kb-done:active{background:var(--surface);}
-  .kb-next{
-    flex:none;
-    min-width:78px;
-    min-height:44px;
-    padding:0 18px;
-    border-radius:999px;
-    background:var(--ink);
-    color:#fff;
-    font-size:14px;
-    font-weight:700;
-    letter-spacing:-0.01em;
-    white-space:nowrap;
-    touch-action:manipulation;
-    -webkit-user-select:none;
-    user-select:none;
-  }
-  .kb-next:active{opacity:.82;}
-
-  /* 입력칸이 보조 바에 가리지 않도록 스크롤 여백 확보 */
-  .ex-head, table.log tbody tr{scroll-margin-top:64px;scroll-margin-bottom:88px;}
-  body.kb-open .app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px);}
-
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important;animation:none !important;}
   }
@@ -678,14 +608,6 @@
   <button type="button" id="toastAct" hidden></button>
 </div>
 
-<div class="kb-bar" id="kbBar" hidden>
-  <div class="kb-inner">
-    <span class="kb-label" id="kbLabel"></span>
-    <button type="button" class="kb-done" id="kbDone">완료</button>
-    <button type="button" class="kb-next" id="kbNext">다음</button>
-  </div>
-</div>
-
 <script>
 (function () {
   'use strict';
@@ -714,10 +636,6 @@
   var toastMsg = $('toastMsg');
   var toastAct = $('toastAct');
   var moreBtn = $('moreBtn');
-  var kbBar = $('kbBar');
-  var kbLabel = $('kbLabel');
-  var kbDone = $('kbDone');
-  var kbNext = $('kbNext');
 
   /* ---------- 날짜 도우미 ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -752,14 +670,6 @@
   var pendingImport = null;
   var toastTimer = null;
   var storageOk = true;
-
-  /* ---------- 키보드 보조 바 상태 ---------- */
-  var kbField = null;       // 현재 포커스된 입력의 종류(name/weight/reps/sets)
-  var kbExId = null;        // 현재 운동 카드 id
-  var kbEntryId = null;     // 현재 줄 id(운동이름일 때는 null)
-  var kbLastPress = 0;      // 포인터로 누른 직후의 click 중복 실행 방지
-  var vv = window.visualViewport || null;
-  var KB_LABEL = { name: '운동이름', weight: '무게', reps: '횟수', sets: '세트수' };
 
   /* ---------- 저장소 ---------- */
   function str(v) { return (v === null || v === undefined) ? '' : String(v); }
@@ -1002,7 +912,7 @@
     }
   }
 
-  function buildInput(field, value, label, mode, enterHint) {
+  function buildInput(field, value, label) {
     var inp = document.createElement('input');
     inp.className = 'cell-input';
     inp.type = 'text';
@@ -1012,16 +922,8 @@
     inp.setAttribute('autocapitalize', 'off');
     inp.setAttribute('autocorrect', 'off');
     inp.setAttribute('spellcheck', 'false');
-    inp.setAttribute('enterkeyhint', enterHint || 'next');
-    if (mode === 'numeric') {
-      inp.setAttribute('inputmode', 'numeric');
-      inp.setAttribute('pattern', '[0-9]*');
-      inp.setAttribute('maxlength', '6');
-    } else if (mode === 'name') {
-      inp.setAttribute('maxlength', '40');
-    } else {
-      inp.setAttribute('maxlength', '12');
-    }
+    inp.setAttribute('enterkeyhint', 'next');
+    inp.setAttribute('maxlength', '12');
     inp.value = value || '';
     return inp;
   }
@@ -1032,17 +934,17 @@
 
     var tdW = document.createElement('td');
     tdW.className = 'num';
-    tdW.appendChild(buildInput('weight', entry.weight, '무게(kg)', 'weight', 'next'));
+    tdW.appendChild(buildInput('weight', entry.weight, '무게(kg)'));
     tr.appendChild(tdW);
 
     var tdR = document.createElement('td');
     tdR.className = 'num';
-    tdR.appendChild(buildInput('reps', entry.reps, '횟수', 'numeric', 'next'));
+    tdR.appendChild(buildInput('reps', entry.reps, '횟수'));
     tr.appendChild(tdR);
 
     var tdS = document.createElement('td');
     tdS.className = 'num';
-    tdS.appendChild(buildInput('sets', entry.sets, '세트수', 'numeric', 'done'));
+    tdS.appendChild(buildInput('sets', entry.sets, '세트수'));
     tr.appendChild(tdS);
 
     var tdD = document.createElement('td');
@@ -1438,180 +1340,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms || 2000);
   }
-
-  /* ---------- 키보드 보조 바 ---------- */
-  function kbLayoutHeight() {
-    var docH = document.documentElement ? document.documentElement.clientHeight : 0;
-    return Math.max(window.innerHeight || 0, docH || 0);
-  }
-
-  // 키보드(또는 Safari 툴바)에 가려진 아래쪽 높이만큼 바를 위로 올린다.
-  function positionKbBar() {
-    if (kbBar.hidden) return;
-    var bottom = 0;
-    if (vv) {
-      var layoutH = kbLayoutHeight();
-      var visibleBottom = (vv.offsetTop || 0) + vv.height;
-      bottom = layoutH - visibleBottom;
-      if (!(bottom > 0)) bottom = 0;
-      bottom = Math.round(bottom);
-    }
-    kbBar.style.bottom = bottom + 'px';
-    kbBar.classList.toggle('is-flush', bottom < 2);
-  }
-
-  function kbCardAndEx() {
-    if (!kbExId) return null;
-    var card = exList.querySelector('.ex-card[data-ex-id="' + kbExId + '"]');
-    var ex = findExercise(kbExId);
-    if (!card || !ex) return null;
-    return { card: card, ex: ex };
-  }
-
-  function kbEntryRow() {
-    if (!kbExId || !kbEntryId) return null;
-    return exList.querySelector('.ex-card[data-ex-id="' + kbExId + '"] tr[data-entry-id="' + kbEntryId + '"]');
-  }
-
-  function refreshKbBar() {
-    if (!kbField) { hideKbBar(); return; }
-    var info = kbCardAndEx();
-    if (!info) { hideKbBar(); return; }
-    var nextText = '다음';
-    if (kbField === 'sets') {
-      var entry = findEntry(info.ex, kbEntryId);
-      var idx = entry ? info.ex.entries.indexOf(entry) : -1;
-      nextText = (idx >= 0 && idx < info.ex.entries.length - 1) ? '다음 줄' : '+ 줄 추가';
-    }
-    kbLabel.textContent = KB_LABEL[kbField] || '';
-    kbNext.textContent = nextText;
-    kbBar.hidden = false;
-    document.body.classList.add('kb-open');
-    positionKbBar();
-  }
-
-  function hideKbBar() {
-    kbField = null;
-    kbExId = null;
-    kbEntryId = null;
-    kbBar.hidden = true;
-    kbBar.classList.remove('is-flush');
-    kbBar.style.bottom = '';
-    document.body.classList.remove('kb-open');
-  }
-
-  // 포커스된 요소가 운동 카드 안 입력칸이면 보조 바 상태를 기록
-  function readKbFocus(el) {
-    if (!el || !el.classList) return false;
-    if (!(el.classList.contains('ex-name') || el.classList.contains('cell-input'))) return false;
-    var card = el.closest ? el.closest('.ex-card') : null;
-    if (!card) return false;
-    var field = el.getAttribute('data-field');
-    if (!field || !KB_LABEL[field]) return false;
-    kbField = field;
-    kbExId = card.getAttribute('data-ex-id');
-    var tr = el.closest('tr');
-    kbEntryId = tr ? tr.getAttribute('data-entry-id') : null;
-    return true;
-  }
-
-  function syncKbBarFromFocus() {
-    if (readKbFocus(document.activeElement)) refreshKbBar();
-    else if (kbField) hideKbBar();
-  }
-
-  function kbMoveNext() {
-    if (!kbField) return;
-    var info = kbCardAndEx();
-    if (!info) { hideKbBar(); return; }
-    var ex = info.ex;
-
-    if (kbField === 'name') {
-      if (!ex.entries.length) { addEntry(ex.id, true); return; }
-      focusEntryWeight(ex.id, ex.entries[0].id);
-      return;
-    }
-    var tr = kbEntryRow();
-    if (!tr) return;
-
-    if (kbField === 'weight') {
-      var reps = tr.querySelector('.cell-input[data-field="reps"]');
-      if (reps) focusInput(reps);
-      return;
-    }
-    if (kbField === 'reps') {
-      var sets = tr.querySelector('.cell-input[data-field="sets"]');
-      if (sets) focusInput(sets);
-      return;
-    }
-    if (kbField === 'sets') {
-      var entry = findEntry(ex, kbEntryId);
-      var idx = entry ? ex.entries.indexOf(entry) : -1;
-      if (idx >= 0 && idx < ex.entries.length - 1) {
-        focusEntryWeight(ex.id, ex.entries[idx + 1].id);
-      } else {
-        addEntry(ex.id, true);
-      }
-    }
-  }
-
-  function kbDismiss() {
-    var el = document.activeElement;
-    if (el && el !== document.body && el.blur) el.blur();
-    hideKbBar();
-  }
-
-  // 포인터에서는 pointerdown/touchstart/mousedown의 기본 동작을 막아
-  // 키보드가 내려갔다 올라오는 깜빡임 없이 바로 다음 칸으로 포커스를 옮긴다.
-  function bindKbButton(btn, action) {
-    function press(e) {
-      if (e && e.cancelable) e.preventDefault();
-      kbLastPress = Date.now();
-      action();
-    }
-    if (window.PointerEvent) {
-      btn.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        press(e);
-      });
-      btn.addEventListener('touchstart', function (e) {
-        if (e.cancelable) e.preventDefault();
-      }, { passive: false });
-      btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    } else {
-      btn.addEventListener('touchstart', function (e) { press(e); }, { passive: false });
-      btn.addEventListener('mousedown', function (e) { press(e); });
-    }
-    btn.addEventListener('click', function (e) {
-      if (Date.now() - kbLastPress < 800) { e.preventDefault(); return; }
-      action();
-    });
-  }
-
-  bindKbButton(kbNext, kbMoveNext);
-  bindKbButton(kbDone, kbDismiss);
-
-  document.addEventListener('focusin', function (e) {
-    if (readKbFocus(e.target)) {
-      refreshKbBar();
-      setTimeout(positionKbBar, 80);
-    } else if (kbField && !(e.target && e.target.closest && e.target.closest('#kbBar'))) {
-      hideKbBar();
-    }
-  });
-
-  document.addEventListener('focusout', function () {
-    setTimeout(syncKbBarFromFocus, 0);
-  });
-
-  if (vv) {
-    vv.addEventListener('resize', positionKbBar);
-    vv.addEventListener('scroll', positionKbBar);
-  }
-  window.addEventListener('resize', positionKbBar);
-  window.addEventListener('orientationchange', function () {
-    setTimeout(positionKbBar, 120);
-  });
 
   /* ---------- 이벤트 ---------- */
   $('prevBtn').addEventListener('click', function () {
