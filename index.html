@@ -415,6 +415,106 @@
   .memo::placeholder{color:var(--faint);}
   .memo:focus{border-color:var(--ink);}
 
+  /* ---------- 보기 모드 / 저장 ---------- */
+  .edit-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    height:44px;
+    padding:0 16px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:var(--bg);
+    color:var(--ink);
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    white-space:nowrap;
+    flex:none;
+  }
+  .edit-btn:active{background:var(--surface);}
+  .save-btn{
+    display:block;
+    width:100%;
+    height:48px;
+    margin-top:18px;
+    border-radius:999px;
+    background:var(--ink);
+    color:#fff;
+    font-size:16px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+  }
+  .save-btn:active{opacity:.85;}
+  .edit-bottom-btn{
+    display:block;
+    width:100%;
+    height:48px;
+    margin-top:18px;
+    border:1px solid var(--line);
+    border-radius:999px;
+    background:var(--bg);
+    color:var(--ink);
+    font-size:15.5px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+  }
+  .edit-bottom-btn:active{background:var(--surface);}
+  .cond-view{
+    display:inline-flex;
+    align-items:center;
+    min-height:36px;
+    margin-top:14px;
+    padding:0 14px;
+    border-radius:999px;
+    background:var(--surface);
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+  .memo-view{
+    margin-top:14px;
+    padding:12px 14px;
+    min-height:48px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    font-size:16px;
+    line-height:1.55;
+    color:var(--ink);
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+  }
+  .exercise-list.view-list{gap:20px;}
+  .ex-card.view{
+    border:0;
+    border-radius:0;
+    background:transparent;
+    overflow:visible;
+  }
+  .ex-view-name{
+    margin:0;
+    padding:2px 2px 8px;
+    font-size:17px;
+    font-weight:700;
+    letter-spacing:-0.015em;
+    color:var(--ink);
+  }
+  .view-table-wrap{border-radius:10px;overflow:hidden;}
+  table.log.view-table td{
+    height:44px;
+    padding:0 8px;
+    font-size:16px;
+    font-weight:500;
+    color:var(--ink);
+    font-variant-numeric:tabular-nums;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  table.log.view-table td:first-child{padding-left:12px;}
+  table.log.view-table td.is-empty{color:var(--faint);font-weight:400;}
+
   .footnote{
     margin-top:18px;
     text-align:center;
@@ -579,6 +679,7 @@
     <div class="day-head">
       <h2 class="day-title" id="dayTitle" aria-live="polite">1월 1일 (금)</h2>
       <button type="button" class="add-btn" id="addBtn">+ 운동 추가</button>
+      <button type="button" class="edit-btn" id="editTopBtn" hidden>수정하기</button>
     </div>
 
     <div class="exercise-list" id="exercises"></div>
@@ -600,7 +701,14 @@
       </div>
     </div>
 
+    <div class="cond-view" id="condView" hidden></div>
+
     <textarea class="memo" id="memo" rows="3" maxlength="2000" placeholder="그날 컨디션이나 메모를 남겨두세요" aria-label="그날 컨디션이나 메모"></textarea>
+
+    <div class="memo-view" id="memoView" hidden></div>
+
+    <button type="button" class="save-btn" id="saveBtn">저장하기</button>
+    <button type="button" class="edit-bottom-btn" id="editBottomBtn" hidden>수정하기</button>
   </section>
 
   <p class="footnote">기록은 이 기기에만 저장돼요</p>
@@ -658,6 +766,7 @@
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var PREFIX = 'wlog_';
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var COND_LABEL = { bad: '나쁨', normal: '보통', good: '좋음' };
 
   var $ = function (id) { return document.getElementById(id); };
   var grid = $('calGrid');
@@ -680,6 +789,13 @@
   var toastMsg = $('toastMsg');
   var toastAct = $('toastAct');
   var moreBtn = $('moreBtn');
+  var addBtn = $('addBtn');
+  var condBox = $('cond');
+  var condView = $('condView');
+  var memoView = $('memoView');
+  var saveBtn = $('saveBtn');
+  var editTopBtn = $('editTopBtn');
+  var editBottomBtn = $('editBottomBtn');
 
   /* ---------- 날짜 도우미 ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -710,6 +826,8 @@
   var exercises = [];     // [{id, name, entries: [{id, weight, reps, sets}]}]
   var memoText = '';
   var condition = '';     // '' | 'bad' | 'normal' | 'good'
+  var mode = 'edit';      // 'edit' | 'view'
+  var daySaved = false;   // 현재 날짜가 저장 완료(saved:true) 상태인지
   var logDays = {};       // { 'YYYY-MM-DD': true }
   var nextId = 1;
   var pendingImport = null;
@@ -776,7 +894,7 @@
     return v === 'bad' || v === 'normal' || v === 'good';
   }
   function normalize(d) {
-    var out = { exercises: [], memo: '', condition: '' };
+    var out = { exercises: [], memo: '', condition: '', saved: true };
     if (Array.isArray(d)) {
       out.exercises = exercisesFromRows(d);
     } else if (d && typeof d === 'object') {
@@ -787,6 +905,7 @@
       }
       if (typeof d.memo === 'string') out.memo = d.memo;
       if (isCondition(d.condition)) out.condition = d.condition;
+      if (d.saved === false) out.saved = false;
     }
     if (!out.memo.trim()) out.memo = '';
     return out;
@@ -816,7 +935,12 @@
     }
   }
   function saveDay() {
-    var data = { exercises: contentExercises(exercises), memo: memoText.trim() ? memoText : '', condition: condition || '' };
+    var data = {
+      exercises: contentExercises(exercises),
+      memo: memoText.trim() ? memoText : '',
+      condition: condition || '',
+      saved: daySaved ? true : false
+    };
     var has = hasContent(data);
     try {
       if (has) localStorage.setItem(PREFIX + selected, JSON.stringify(data));
@@ -936,13 +1060,85 @@
     exercises = data ? runtimeExercises(data.exercises) : [];
     memoText = data ? data.memo : '';
     condition = data ? data.condition : '';
+    mode = (data && hasContent(data) && data.saved !== false) ? 'view' : 'edit';
+    daySaved = mode === 'view';
     memoEl.value = memoText;
     renderCondition();
     renderDayTitle();
+    applyModeUI();
     renderExercises();
     updateCopyBtn();
     autoGrow();
     updateTodayBtn();
+  }
+
+  // 모드(edit/view)에 맞춰 편집용 요소와 보기용 요소를 전환
+  function applyModeUI() {
+    var isView = mode === 'view';
+    addBtn.hidden = isView;
+    editTopBtn.hidden = !isView;
+    condBox.hidden = isView;
+    memoEl.hidden = isView;
+    saveBtn.hidden = isView;
+    editBottomBtn.hidden = !isView;
+    if (isView && condition) {
+      condView.textContent = '컨디션 · ' + (COND_LABEL[condition] || '');
+      condView.hidden = false;
+    } else {
+      condView.hidden = true;
+    }
+    if (isView && memoText.trim()) {
+      memoView.textContent = memoText.replace(/\s+$/, '');
+      memoView.hidden = false;
+    } else {
+      memoView.hidden = true;
+    }
+  }
+
+  // 보기 모드 → 작성/수정 모드
+  function enterEdit() {
+    if (mode === 'edit') return;
+    mode = 'edit';
+    daySaved = false;
+    exercises.forEach(function (ex) {
+      if (!ex.entries.length) ex.entries.push({ id: nextId++, weight: '', reps: '', sets: '' });
+    });
+    saveDay();
+    applyModeUI();
+    renderExercises();
+    updateCopyBtn();
+    autoGrow();
+  }
+
+  // 저장하기: 빈 운동/빈 줄 정리 후 saved:true로 저장하고 보기 모드로 전환
+  function commitSave() {
+    memoText = memoEl.value;
+    var cleaned = [];
+    exercises.forEach(function (ex) {
+      var entries = [];
+      ex.entries.forEach(function (e) {
+        if (entryBlank(e)) return;
+        entries.push({ id: e.id, weight: e.weight.trim(), reps: e.reps.trim(), sets: e.sets.trim() });
+      });
+      var nm = ex.name.trim();
+      if (nm || entries.length) cleaned.push({ id: ex.id, name: nm, entries: entries });
+    });
+    var data = {
+      exercises: contentExercises(cleaned),
+      memo: memoText.trim() ? memoText : '',
+      condition: condition || ''
+    };
+    if (!hasContent(data)) {
+      toast('저장할 내용이 없어요');
+      return;
+    }
+    exercises = cleaned;
+    mode = 'view';
+    daySaved = true;
+    saveDay();
+    applyModeUI();
+    renderExercises();
+    toast('저장했어요');
   }
 
   function prevLoggedDate() {
@@ -1096,12 +1292,79 @@
     return card;
   }
 
+  function buildViewExercise(ex) {
+    var card = document.createElement('div');
+    card.className = 'ex-card view';
+
+    var nm = (ex.name || '').trim();
+    if (nm) {
+      var h = document.createElement('h3');
+      h.className = 'ex-view-name';
+      h.textContent = nm;
+      card.appendChild(h);
+    }
+
+    var entries = ex.entries.filter(function (e) { return !entryBlank(e); });
+    if (!entries.length) return card;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'view-table-wrap';
+
+    var table = document.createElement('table');
+    table.className = 'log view-table';
+
+    var colgroup = document.createElement('colgroup');
+    [0, 74, 74].forEach(function (w) {
+      var col = document.createElement('col');
+      if (w) col.style.width = w + 'px';
+      colgroup.appendChild(col);
+    });
+    table.appendChild(colgroup);
+
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    ['무게(kg)', '횟수', '세트수'].forEach(function (t) {
+      var th = document.createElement('th');
+      th.setAttribute('scope', 'col');
+      th.textContent = t;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    table.appendChild(thead);
+
+    var tb = document.createElement('tbody');
+    entries.forEach(function (e) {
+      var tr = document.createElement('tr');
+      [e.weight, e.reps, e.sets].forEach(function (v) {
+        var td = document.createElement('td');
+        var val = (v || '').trim();
+        if (val) {
+          td.className = 'num';
+          td.textContent = val;
+        } else {
+          td.className = 'num is-empty';
+          td.textContent = '–';
+        }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    wrap.appendChild(table);
+    card.appendChild(wrap);
+    return card;
+  }
+
   function renderExercises() {
+    var isView = mode === 'view';
     exList.textContent = '';
+    exList.classList.toggle('view-list', isView);
     var frag = document.createDocumentFragment();
-    exercises.forEach(function (ex) { frag.appendChild(buildExercise(ex)); });
+    exercises.forEach(function (ex) {
+      frag.appendChild(isView ? buildViewExercise(ex) : buildExercise(ex));
+    });
     exList.appendChild(frag);
-    emptyBox.hidden = exercises.length > 0;
+    emptyBox.hidden = isView || exercises.length > 0;
   }
 
   function findExercise(id) {
@@ -1261,7 +1524,7 @@
         var ds = k.slice(PREFIX.length);
         if (!DATE_RE.test(ds)) continue;
         var d = readDay(ds);
-        if (d && hasContent(d)) data[ds] = { exercises: d.exercises, memo: d.memo, condition: d.condition };
+        if (d && hasContent(d)) data[ds] = { exercises: d.exercises, memo: d.memo, condition: d.condition, saved: d.saved };
       }
     } catch (e) { storageOk = false; }
     return data;
@@ -1276,7 +1539,7 @@
     }
     var payload = {
       app: '운동일지',
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       days: data
     };
@@ -1307,7 +1570,7 @@
     Object.keys(days).forEach(function (k) {
       if (!DATE_RE.test(k)) return;
       var n = normalize(days[k]);
-      if (hasContent(n)) out[k] = { exercises: n.exercises, memo: n.memo, condition: n.condition };
+      if (hasContent(n)) out[k] = { exercises: n.exercises, memo: n.memo, condition: n.condition, saved: n.saved };
     });
     if (!Object.keys(out).length) throw new Error('empty backup');
     return out;
@@ -1435,7 +1698,10 @@
     selectDate(cell.getAttribute('data-date'));
   });
 
-  $('addBtn').addEventListener('click', function () { addExercise(); });
+  addBtn.addEventListener('click', function () { addExercise(); });
+  editTopBtn.addEventListener('click', enterEdit);
+  editBottomBtn.addEventListener('click', enterEdit);
+  saveBtn.addEventListener('click', commitSave);
 
   copyBtn.addEventListener('click', function () {
     var src = copyBtn.getAttribute('data-src');
@@ -1443,6 +1709,9 @@
     var d = readDay(src);
     if (!d || !d.exercises.length) { updateCopyBtn(); return; }
     exercises = runtimeExercises(d.exercises);
+    mode = 'edit';
+    daySaved = false;
+    applyModeUI();
     renderExercises();
     saveDay();
     toast(mdLabel(src, true) + ' 기록을 가져왔어요');
