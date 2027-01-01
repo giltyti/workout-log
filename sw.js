@@ -1,5 +1,5 @@
 /* 운동일지 — 앱 셸 오프라인 캐시 (외부 요청 없음) */
-var CACHE = 'wlog-v4';
+var CACHE = 'wlog-v5';
 var SHELL = [
   './',
   './index.html',
@@ -12,7 +12,11 @@ var SHELL = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(SHELL); })
+      .then(function (cache) {
+        return cache.addAll(SHELL.map(function (u) {
+          return new Request(u, { cache: 'reload' });
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -35,10 +39,10 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
-  // 화면 이동: 네트워크 우선, 오프라인이면 캐시된 index.html
+  // 화면 이동: 네트워크 우선(HTTP 캐시 건너뛰기), 오프라인이면 캐시된 index.html
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then(function (res) {
           if (res && res.ok) {
             var copy = res.clone();

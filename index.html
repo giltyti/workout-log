@@ -359,6 +359,40 @@
   .copy-btn:active{background:var(--surface);}
   .copy-btn[hidden]{display:none;}
 
+  /* ---------- 컨디션 ---------- */
+  .cond{margin-top:14px;}
+  .cond-label{
+    display:block;
+    margin-bottom:6px;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:-0.005em;
+    color:var(--muted);
+  }
+  .cond-seg{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+  }
+  .cond-btn{
+    height:44px;
+    padding:0 8px;
+    border:1px solid var(--line);
+    border-radius:999px;
+    background:var(--bg);
+    color:var(--sub);
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    white-space:nowrap;
+  }
+  .cond-btn:active{background:var(--surface);}
+  .cond-btn[aria-pressed="true"]{
+    background:var(--ink);
+    border-color:var(--ink);
+    color:#fff;
+  }
+
   /* ---------- 메모 ---------- */
   .memo{
     display:block;
@@ -557,6 +591,15 @@
       </button>
     </div>
 
+    <div class="cond" id="cond" role="group" aria-labelledby="condLabel">
+      <span class="cond-label" id="condLabel">컨디션</span>
+      <div class="cond-seg">
+        <button type="button" class="cond-btn" data-cond="bad" aria-pressed="false">나쁨</button>
+        <button type="button" class="cond-btn" data-cond="normal" aria-pressed="false">보통</button>
+        <button type="button" class="cond-btn" data-cond="good" aria-pressed="false">좋음</button>
+      </div>
+    </div>
+
     <textarea class="memo" id="memo" rows="3" maxlength="2000" placeholder="그날 컨디션이나 메모를 남겨두세요" aria-label="그날 컨디션이나 메모"></textarea>
   </section>
 
@@ -625,6 +668,7 @@
   var copyBtn = $('copyBtn');
   var copyBtnText = $('copyBtnText');
   var memoEl = $('memo');
+  var condBtns = document.querySelectorAll('.cond-btn');
   var todayBtn = $('todayBtn');
   var sheet = $('sheet');
   var scrim = $('scrim');
@@ -665,6 +709,7 @@
   var selected = fmt(today);
   var exercises = [];     // [{id, name, entries: [{id, weight, reps, sets}]}]
   var memoText = '';
+  var condition = '';     // '' | 'bad' | 'normal' | 'good'
   var logDays = {};       // { 'YYYY-MM-DD': true }
   var nextId = 1;
   var pendingImport = null;
@@ -727,8 +772,11 @@
     return out;
   }
 
+  function isCondition(v) {
+    return v === 'bad' || v === 'normal' || v === 'good';
+  }
   function normalize(d) {
-    var out = { exercises: [], memo: '' };
+    var out = { exercises: [], memo: '', condition: '' };
     if (Array.isArray(d)) {
       out.exercises = exercisesFromRows(d);
     } else if (d && typeof d === 'object') {
@@ -738,6 +786,7 @@
         out.exercises = exercisesFromRows(d.rows);
       }
       if (typeof d.memo === 'string') out.memo = d.memo;
+      if (isCondition(d.condition)) out.condition = d.condition;
     }
     if (!out.memo.trim()) out.memo = '';
     return out;
@@ -755,7 +804,7 @@
     return out;
   }
   function hasContent(data) {
-    return !!(data.exercises.length || data.memo.trim());
+    return !!(data.exercises.length || data.memo.trim() || data.condition);
   }
   function readDay(dateStr) {
     try {
@@ -767,7 +816,7 @@
     }
   }
   function saveDay() {
-    var data = { exercises: contentExercises(exercises), memo: memoText.trim() ? memoText : '' };
+    var data = { exercises: contentExercises(exercises), memo: memoText.trim() ? memoText : '', condition: condition || '' };
     var has = hasContent(data);
     try {
       if (has) localStorage.setItem(PREFIX + selected, JSON.stringify(data));
@@ -797,7 +846,10 @@
   function paintDot(dateStr) {
     var cell = grid.querySelector('.daycell[data-date="' + dateStr + '"]');
     if (!cell) return;
-    cell.classList.toggle('has-log', !!logDays[dateStr]);
+    var logged = !!logDays[dateStr];
+    cell.classList.toggle('has-log', logged);
+    var d = parseDate(dateStr);
+    cell.setAttribute('aria-label', (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WEEK[d.getDay()] + '요일' + (logged ? ', 기록 있음' : ''));
   }
 
   function renderCalendar() {
@@ -883,7 +935,9 @@
     var data = readDay(selected);
     exercises = data ? runtimeExercises(data.exercises) : [];
     memoText = data ? data.memo : '';
+    condition = data ? data.condition : '';
     memoEl.value = memoText;
+    renderCondition();
     renderDayTitle();
     renderExercises();
     updateCopyBtn();
@@ -1176,6 +1230,20 @@
     }, 3600);
   }
 
+  /* ---------- 컨디션 ---------- */
+  function renderCondition() {
+    for (var i = 0; i < condBtns.length; i++) {
+      var on = condBtns[i].getAttribute('data-cond') === condition;
+      condBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function toggleCondition(val) {
+    if (!isCondition(val)) return;
+    condition = (condition === val) ? '' : val;
+    renderCondition();
+    saveDay();
+  }
+
   /* ---------- 메모 ---------- */
   function autoGrow() {
     memoEl.style.height = 'auto';
@@ -1193,7 +1261,7 @@
         var ds = k.slice(PREFIX.length);
         if (!DATE_RE.test(ds)) continue;
         var d = readDay(ds);
-        if (d && hasContent(d)) data[ds] = { exercises: d.exercises, memo: d.memo };
+        if (d && hasContent(d)) data[ds] = { exercises: d.exercises, memo: d.memo, condition: d.condition };
       }
     } catch (e) { storageOk = false; }
     return data;
@@ -1208,7 +1276,7 @@
     }
     var payload = {
       app: '운동일지',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       days: data
     };
@@ -1239,7 +1307,7 @@
     Object.keys(days).forEach(function (k) {
       if (!DATE_RE.test(k)) return;
       var n = normalize(days[k]);
-      if (hasContent(n)) out[k] = { exercises: n.exercises, memo: n.memo };
+      if (hasContent(n)) out[k] = { exercises: n.exercises, memo: n.memo, condition: n.condition };
     });
     if (!Object.keys(out).length) throw new Error('empty backup');
     return out;
@@ -1462,6 +1530,12 @@
       deleteEntry(exId, tr.getAttribute('data-entry-id'));
     }
   });
+
+  for (var condIdx = 0; condIdx < condBtns.length; condIdx++) {
+    condBtns[condIdx].addEventListener('click', function () {
+      toggleCondition(this.getAttribute('data-cond'));
+    });
+  }
 
   memoEl.addEventListener('input', function () {
     memoText = memoEl.value;
