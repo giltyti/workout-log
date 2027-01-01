@@ -110,7 +110,7 @@
   .more-btn:active{background:var(--surface);}
 
   /* ---------- 달력 ---------- */
-  .calendar{padding-top:4px;}
+  .calendar{padding-top:4px;touch-action:pan-y;-webkit-user-select:none;user-select:none;}
   .weekdays{display:grid;grid-template-columns:repeat(7,1fr);}
   .weekdays span{
     text-align:center;
@@ -1024,6 +1024,7 @@
 
   function selectDate(ds) {
     if (!DATE_RE.test(ds)) return;
+    calReset();
     selected = ds;
     var d = parseDate(ds);
     viewYear = d.getFullYear();
@@ -1672,27 +1673,229 @@
     toastTimer = setTimeout(hideToast, ms || 2000);
   }
 
+  /* ---------- 달력 월 전환(화살표·스와이프 공통) ---------- */
+  var calEl = document.querySelector('.calendar');
+  var reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reducedMotion() { return !!(reduceMQ && reduceMQ.matches); }
+
+  var calTimer = null;
+  var calPending = false;
+  var calPendingY = 0;
+  var calPendingM = 0;
+  function calSet(x, o) {
+    calEl.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    calEl.style.opacity = (o == null || o >= 1) ? '' : String(o);
+  }
+  function calPendingFlush(skipRender) {
+    if (!calPending) return;
+    calPending = false;
+    viewYear = calPendingY;
+    viewMonth = calPendingM;
+    if (!skipRender) renderCalendar();
+  }
+  function calReset(skipRender) {
+    if (calTimer) { clearTimeout(calTimer); calTimer = null; }
+    calPendingFlush(skipRender);
+    calEl.style.transition = '';
+    calEl.style.transform = '';
+    calEl.style.opacity = '';
+  }
+
+  // dir: +1 다음 달(왼쪽으로 밀기), -1 이전 달(오른쪽으로 밀기)
+  function applyMonth(ny, nm, dir, fromDrag) {
+    if (calTimer) { clearTimeout(calTimer); calTimer = null; }
+    calPendingFlush();
+    if (reducedMotion()) {
+      calReset();
+      viewYear = ny;
+      viewMonth = nm;
+      renderCalendar();
+      return;
+    }
+    var reach = 28;
+    var outX = fromDrag ? dragShift - dir * reach : -dir * reach;
+    var inX = dir * reach;
+    calPending = true;
+    calPendingY = ny;
+    calPendingM = nm;
+    // 1) 보던 달이 밀리는 방향으로 빠르게 빠짐 (70ms)
+    calEl.style.transition = 'transform 70ms ease-in, opacity 70ms ease-in';
+    void calEl.offsetWidth;
+    calSet(outX, 0);
+    var doSwap = function () {
+      if (swActive) { calTimer = setTimeout(doSwap, 40); return; }
+      calTimer = null;
+      calPending = false;
+      // 2) 새 달을 그리고 반대쪽에서 부드럽게 들어옴 (120ms)
+      viewYear = ny;
+      viewMonth = nm;
+      renderCalendar();
+      calEl.style.transition = 'none';
+      calSet(inX, 0);
+      void calEl.offsetWidth;
+      calEl.style.transition = 'transform 120ms ease-out, opacity 120ms ease-out';
+      calSet(0, 1);
+      calTimer = setTimeout(function () {
+        calTimer = null;
+        calReset();
+      }, 130);
+    };
+    calTimer = setTimeout(doSwap, 75);
+  }
+
+  function shiftMonth(delta, fromDrag) {
+    if (calTimer) { clearTimeout(calTimer); calTimer = null; }
+    calPendingFlush();
+    var ny = viewYear;
+    var nm = viewMonth + delta;
+    if (nm < 0) { nm = 11; ny -= 1; }
+    else if (nm > 11) { nm = 0; ny += 1; }
+    applyMonth(ny, nm, delta, fromDrag);
+  }
+
+  function calSnapBack() {
+    if (reducedMotion()) { calReset(); return; }
+    calEl.style.transition = 'transform 160ms cubic-bezier(.2,.7,.2,1)';
+    void calEl.offsetWidth;
+    calSet(0, 1);
+    calTimer = setTimeout(function () {
+      calTimer = null;
+      calReset();
+    }, 175);
+  }
+
+  /* ---------- 달력 좌우 스와이프 ---------- */
+  var SWIPE_START_PX = 10;
+  var SWIPE_COMMIT_PX = 45;
+  var SWIPE_FLICK_PX = 30;
+  var SWIPE_FLICK_MS = 250;
+  var SWIPE_MAX_PX = 80;
+  var swActive = false;
+  var swId = null;
+  var swX0 = 0;
+  var swY0 = 0;
+  var swT0 = 0;
+  var swDx = 0;
+  var swMode = 0; // 0 판별 전, 1 가로 스와이프
+  var dragShift = 0;
+  var swipeClickGuard = 0;
+
+  function findTouch(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].identifier === id) return list[i];
+    }
+    return null;
+  }
+  function dragOffset(dx) {
+    var v = dx * 0.55;
+    if (v > SWIPE_MAX_PX) v = SWIPE_MAX_PX;
+    if (v < -SWIPE_MAX_PX) v = -SWIPE_MAX_PX;
+    return v;
+  }
+  function swReset() {
+    swActive = false;
+    swId = null;
+    swMode = 0;
+    swDx = 0;
+  }
+
+  calEl.addEventListener('touchstart', function (e) {
+    swipeClickGuard = 0;
+    if (e.touches.length !== 1) { swReset(); return; }
+    var t = e.touches[0];
+    swActive = true;
+    swId = t.identifier;
+    swX0 = t.clientX;
+    swY0 = t.clientY;
+    swT0 = Date.now();
+    swDx = 0;
+    swMode = 0;
+    dragShift = 0;
+  }, { passive: true });
+
+  calEl.addEventListener('touchmove', function (e) {
+    if (!swActive) return;
+    var t = findTouch(e.touches, swId);
+    if (!t) return;
+    var dx = t.clientX - swX0;
+    var dy = t.clientY - swY0;
+    if (swMode === 0) {
+      var ax = Math.abs(dx);
+      var ay = Math.abs(dy);
+      if (ax <= SWIPE_START_PX && ay <= SWIPE_START_PX) return;
+      if (ax > SWIPE_START_PX && ax > ay * 1.3) {
+        swMode = 1;
+        // 진행 중인 월 전환은 DOM을 다시 그리지 않고 목표 달만 확정해 둔다
+        // (터치 중 그리드를 다시 그리면 터치 대상이 DOM에서 떨어져 이어지는 터치를 놓침)
+        if (calTimer || calPending) calReset(true);
+      } else if (ay > SWIPE_START_PX) {
+        // 세로 방향: 브라우저 기본 세로 스크롤에 맡김
+        swReset();
+        return;
+      } else {
+        return;
+      }
+    }
+    if (e.cancelable) e.preventDefault();
+    swDx = dx;
+    dragShift = dragOffset(dx);
+    calEl.style.transition = 'none';
+    calSet(dragShift, null);
+  }, { passive: false });
+
+  calEl.addEventListener('touchend', function (e) {
+    if (!swActive) return;
+    var mode = swMode;
+    var dx = swDx;
+    var t = findTouch(e.changedTouches, swId);
+    if (t) dx = t.clientX - swX0;
+    var dt = Date.now() - swT0;
+    swReset();
+    if (mode !== 1) return; // 일반 탭은 그대로 클릭으로 진행
+    swipeClickGuard = Date.now() + 80;
+    if (e.cancelable) e.preventDefault();
+    var dist = Math.abs(dx);
+    var flick = dist >= SWIPE_FLICK_PX && dt <= SWIPE_FLICK_MS;
+    if (dist >= SWIPE_COMMIT_PX || flick) {
+      shiftMonth(dx < 0 ? 1 : -1, true);
+    } else {
+      calSnapBack();
+    }
+  }, { passive: false });
+
+  calEl.addEventListener('touchcancel', function () {
+    if (!swActive) return;
+    var mode = swMode;
+    swReset();
+    if (mode === 1) calSnapBack();
+  });
+
   /* ---------- 이벤트 ---------- */
   $('prevBtn').addEventListener('click', function () {
-    viewMonth -= 1;
-    if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
-    renderCalendar();
+    shiftMonth(-1, false);
   });
   $('nextBtn').addEventListener('click', function () {
-    viewMonth += 1;
-    if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
-    renderCalendar();
+    shiftMonth(1, false);
   });
   todayBtn.addEventListener('click', function () {
+    if (calTimer) { clearTimeout(calTimer); calTimer = null; }
+    calPendingFlush();
     today = todayDate();
     selected = fmt(today);
-    viewYear = today.getFullYear();
-    viewMonth = today.getMonth();
-    renderCalendar();
+    var ty = today.getFullYear();
+    var tm = today.getMonth();
+    var delta = (ty - viewYear) * 12 + (tm - viewMonth);
+    if (delta === 0) {
+      calReset();
+      renderCalendar();
+    } else {
+      applyMonth(ty, tm, delta > 0 ? 1 : -1, false);
+    }
     loadDay();
   });
 
   grid.addEventListener('click', function (e) {
+    if (Date.now() < swipeClickGuard) { swipeClickGuard = 0; return; }
     var cell = e.target.closest ? e.target.closest('.daycell[data-date]') : null;
     if (!cell) return;
     selectDate(cell.getAttribute('data-date'));
