@@ -45,7 +45,7 @@
   }
   button:focus{outline:none;}
   button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
-  .cell-input:focus-visible,.memo:focus-visible{outline:none;}
+  .cell-input:focus-visible,.memo:focus-visible,.ex-name:focus-visible{outline:none;}
   button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;}
   input,textarea{font:inherit;color:inherit;font-family:inherit;}
   h1,h2,p{margin:0;}
@@ -189,9 +189,10 @@
   .add-btn{
     display:inline-flex;
     align-items:center;
+    justify-content:center;
     gap:4px;
     height:44px;
-    padding:0 15px 0 11px;
+    padding:0 15px;
     border-radius:999px;
     background:var(--ink);
     color:#fff;
@@ -201,23 +202,76 @@
     white-space:nowrap;
     flex:none;
   }
-  .add-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;}
   .add-btn:active{opacity:.82;}
 
-  /* ---------- 표 ---------- */
-  .table-wrap{
+  /* ---------- 운동 카드 ---------- */
+  .exercise-list{display:flex;flex-direction:column;gap:12px;}
+  .ex-card{
     border:1px solid var(--line);
     border-radius:var(--radius);
     background:var(--bg);
     overflow:hidden;
   }
+  .ex-head{
+    display:flex;
+    align-items:center;
+    gap:2px;
+    min-height:52px;
+    padding:4px 4px 4px 12px;
+  }
+  .ex-name{
+    flex:1 1 auto;
+    min-width:0;
+    height:44px;
+    margin:0;
+    padding:0 6px 0 0;
+    border:0;
+    outline:none;
+    background:transparent;
+    font-size:17px;
+    font-weight:700;
+    letter-spacing:-0.015em;
+    color:var(--ink);
+    caret-color:var(--ink);
+    text-overflow:ellipsis;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .ex-name::placeholder{color:var(--faint);font-weight:500;font-size:15px;letter-spacing:-0.01em;}
+  .ex-add{
+    flex:none;
+    height:44px;
+    padding:0 11px;
+    border:1px solid var(--line);
+    border-radius:999px;
+    background:var(--bg);
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+    white-space:nowrap;
+  }
+  .ex-add:active{background:var(--surface);}
+  .ex-del{
+    flex:none;
+    width:44px;
+    height:44px;
+    display:grid;
+    place-items:center;
+    border-radius:10px;
+    color:var(--faint);
+  }
+  .ex-del svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;}
+  .ex-del:active{color:var(--ink);background:var(--surface);}
+
+  /* ---------- 표 ---------- */
   table.log{
     width:100%;
     border-collapse:collapse;
     table-layout:fixed;
   }
   table.log th{
-    height:36px;
+    height:30px;
     padding:0 6px;
     background:var(--surface);
     font-size:12px;
@@ -261,7 +315,7 @@
   }
   .cell-input::placeholder{color:var(--faint);font-weight:400;}
   .cell-input:focus{box-shadow:inset 0 0 0 1.5px var(--ink);}
-  td.name .cell-input{padding-left:12px;}
+  td:first-child .cell-input{padding-left:12px;}
   td.num .cell-input{font-variant-numeric:tabular-nums;}
   .cell-del{padding:0;}
   .del-btn{
@@ -275,7 +329,8 @@
   .del-btn:active{color:var(--ink);background:var(--surface);}
 
   .empty{
-    border-top:1px solid var(--line-soft);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
     padding:22px 16px 20px;
     text-align:center;
   }
@@ -489,40 +544,17 @@
   <section class="day" aria-label="선택한 날짜의 운동일지">
     <div class="day-head">
       <h2 class="day-title" id="dayTitle" aria-live="polite">1월 1일 (금)</h2>
-      <button type="button" class="add-btn" id="addBtn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        행 추가
-      </button>
+      <button type="button" class="add-btn" id="addBtn">+ 운동 추가</button>
     </div>
 
-    <div class="table-wrap">
-      <table class="log" id="logTable">
-        <caption class="sr-only" hidden>운동 기록 표</caption>
-        <colgroup>
-          <col>
-          <col style="width:68px">
-          <col style="width:50px">
-          <col style="width:54px">
-          <col style="width:44px">
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col">운동이름</th>
-            <th scope="col">무게(kg)</th>
-            <th scope="col">횟수</th>
-            <th scope="col">세트수</th>
-            <th scope="col"><span hidden>삭제</span></th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div class="empty" id="empty">
-        <p>아직 기록한 운동이 없어요</p>
-        <button type="button" class="copy-btn" id="copyBtn" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
-          <span id="copyBtnText">이전 기록 가져오기</span>
-        </button>
-      </div>
+    <div class="exercise-list" id="exercises"></div>
+
+    <div class="empty" id="empty">
+      <p>아직 기록한 운동이 없어요</p>
+      <button type="button" class="copy-btn" id="copyBtn" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+        <span id="copyBtnText">이전 기록 가져오기</span>
+      </button>
     </div>
 
     <textarea class="memo" id="memo" rows="3" maxlength="2000" placeholder="그날 컨디션이나 메모를 남겨두세요" aria-label="그날 컨디션이나 메모"></textarea>
@@ -588,7 +620,7 @@
   var grid = $('calGrid');
   var monthLabel = $('monthLabel');
   var dayTitle = $('dayTitle');
-  var tbody = $('rows');
+  var exList = $('exercises');
   var emptyBox = $('empty');
   var copyBtn = $('copyBtn');
   var copyBtnText = $('copyBtnText');
@@ -631,7 +663,7 @@
   var viewYear = today.getFullYear();
   var viewMonth = today.getMonth();
   var selected = fmt(today);
-  var rows = [];          // [{id, name, weight, reps, sets}]
+  var exercises = [];     // [{id, name, entries: [{id, weight, reps, sets}]}]
   var memoText = '';
   var logDays = {};       // { 'YYYY-MM-DD': true }
   var nextId = 1;
@@ -642,7 +674,18 @@
   /* ---------- 저장소 ---------- */
   function str(v) { return (v === null || v === undefined) ? '' : String(v); }
 
-  function toRow(r) {
+  function toEntry(e) {
+    e = (e && typeof e === 'object') ? e : {};
+    return {
+      weight: str(e.weight !== undefined ? e.weight : e.w),
+      reps: str(e.reps !== undefined ? e.reps : e.r),
+      sets: str(e.sets !== undefined ? e.sets : e.s)
+    };
+  }
+  function entryHasContent(e) {
+    return !!(e.weight.trim() || e.reps.trim() || e.sets.trim());
+  }
+  function toOldRow(r) {
     r = (r && typeof r === 'object') ? r : {};
     return {
       name: str(r.name !== undefined ? r.name : r.n),
@@ -654,25 +697,65 @@
   function rowHasContent(r) {
     return !!(r.name.trim() || r.weight.trim() || r.reps.trim() || r.sets.trim());
   }
+
+  // 구버전 rows([{name, weight, reps, sets}]) → 새 exercises 구조로 변환.
+  // 연속으로 같은 운동이름이 있으면 한 운동 아래로 묶는다.
+  function exercisesFromRows(rows) {
+    var out = [];
+    rows.map(toOldRow).filter(rowHasContent).forEach(function (r) {
+      var nm = r.name.trim();
+      var last = out.length ? out[out.length - 1] : null;
+      if (nm && last && last.name === nm) {
+        last.entries.push({ weight: r.weight, reps: r.reps, sets: r.sets });
+      } else {
+        out.push({ name: nm, entries: [{ weight: r.weight, reps: r.reps, sets: r.sets }] });
+      }
+    });
+    return out;
+  }
+
+  function normalizeExercises(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (raw) {
+      raw = (raw && typeof raw === 'object') ? raw : {};
+      var name = str(raw.name);
+      var rawEntries = Array.isArray(raw.entries) ? raw.entries : (Array.isArray(raw.rows) ? raw.rows : []);
+      var entries = rawEntries.map(toEntry).filter(entryHasContent);
+      if (name.trim() || entries.length) out.push({ name: name, entries: entries });
+    });
+    return out;
+  }
+
   function normalize(d) {
-    var out = { rows: [], memo: '' };
+    var out = { exercises: [], memo: '' };
     if (Array.isArray(d)) {
-      out.rows = d.map(toRow);
+      out.exercises = exercisesFromRows(d);
     } else if (d && typeof d === 'object') {
-      if (Array.isArray(d.rows)) out.rows = d.rows.map(toRow);
+      if (Array.isArray(d.exercises)) {
+        out.exercises = normalizeExercises(d.exercises);
+      } else if (Array.isArray(d.rows)) {
+        out.exercises = exercisesFromRows(d.rows);
+      }
       if (typeof d.memo === 'string') out.memo = d.memo;
     }
-    out.rows = out.rows.filter(rowHasContent);
     if (!out.memo.trim()) out.memo = '';
     return out;
   }
-  function contentRows(list) {
-    return list.filter(rowHasContent).map(function (r) {
-      return { name: r.name, weight: r.weight, reps: r.reps, sets: r.sets };
+
+  function contentExercises(list) {
+    var out = [];
+    list.forEach(function (ex) {
+      var entries = ex.entries.filter(entryHasContent).map(function (e) {
+        return { weight: e.weight, reps: e.reps, sets: e.sets };
+      });
+      var name = ex.name.trim();
+      if (name || entries.length) out.push({ name: name, entries: entries });
     });
+    return out;
   }
   function hasContent(data) {
-    return !!(data.rows.length || data.memo.trim());
+    return !!(data.exercises.length || data.memo.trim());
   }
   function readDay(dateStr) {
     try {
@@ -684,7 +767,7 @@
     }
   }
   function saveDay() {
-    var data = { rows: contentRows(rows), memo: memoText.trim() ? memoText : '' };
+    var data = { exercises: contentExercises(exercises), memo: memoText.trim() ? memoText : '' };
     var has = hasContent(data);
     try {
       if (has) localStorage.setItem(PREFIX + selected, JSON.stringify(data));
@@ -782,15 +865,27 @@
       : base;
   }
 
+  // 저장된 exercises → 화면에서 편집할 런타임 구조(각 운동에 줄이 최소 1개)
+  function runtimeExercises(list) {
+    return list.map(function (ex) {
+      var entries = (ex.entries && ex.entries.length) ? ex.entries : [{ weight: '', reps: '', sets: '' }];
+      return {
+        id: nextId++,
+        name: ex.name || '',
+        entries: entries.map(function (e) {
+          return { id: nextId++, weight: e.weight || '', reps: e.reps || '', sets: e.sets || '' };
+        })
+      };
+    });
+  }
+
   function loadDay() {
     var data = readDay(selected);
-    rows = data ? data.rows.map(function (r) {
-      return { id: nextId++, name: r.name, weight: r.weight, reps: r.reps, sets: r.sets };
-    }) : [];
+    exercises = data ? runtimeExercises(data.exercises) : [];
     memoText = data ? data.memo : '';
     memoEl.value = memoText;
     renderDayTitle();
-    renderRows();
+    renderExercises();
     updateCopyBtn();
     autoGrow();
     updateTodayBtn();
@@ -800,7 +895,7 @@
     var keys = Object.keys(logDays).filter(function (k) { return k < selected; }).sort();
     for (var i = keys.length - 1; i >= 0; i--) {
       var d = readDay(keys[i]);
-      if (d && d.rows.length) return keys[i];
+      if (d && d.exercises.length) return keys[i];
     }
     return null;
   }
@@ -841,28 +936,23 @@
     return inp;
   }
 
-  function buildRow(r) {
+  function buildEntryRow(entry) {
     var tr = document.createElement('tr');
-    tr.setAttribute('data-id', r.id);
-
-    var tdName = document.createElement('td');
-    tdName.className = 'name';
-    tdName.appendChild(buildInput('name', r.name, '운동이름', 'name', 'next'));
-    tr.appendChild(tdName);
+    tr.setAttribute('data-entry-id', entry.id);
 
     var tdW = document.createElement('td');
     tdW.className = 'num';
-    tdW.appendChild(buildInput('weight', r.weight, '무게(kg)', 'weight', 'next'));
+    tdW.appendChild(buildInput('weight', entry.weight, '무게(kg)', 'weight', 'next'));
     tr.appendChild(tdW);
 
     var tdR = document.createElement('td');
     tdR.className = 'num';
-    tdR.appendChild(buildInput('reps', r.reps, '횟수', 'numeric', 'next'));
+    tdR.appendChild(buildInput('reps', entry.reps, '횟수', 'numeric', 'next'));
     tr.appendChild(tdR);
 
     var tdS = document.createElement('td');
     tdS.className = 'num';
-    tdS.appendChild(buildInput('sets', r.sets, '세트수', 'numeric', 'done'));
+    tdS.appendChild(buildInput('sets', entry.sets, '세트수', 'numeric', 'done'));
     tr.appendChild(tdS);
 
     var tdD = document.createElement('td');
@@ -870,8 +960,8 @@
     var del = document.createElement('button');
     del.type = 'button';
     del.className = 'del-btn';
-    del.setAttribute('data-act', 'del');
-    del.setAttribute('aria-label', '행 삭제');
+    del.setAttribute('data-act', 'delEntry');
+    del.setAttribute('aria-label', '줄 삭제');
     del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     tdD.appendChild(del);
     tr.appendChild(tdD);
@@ -879,55 +969,215 @@
     return tr;
   }
 
-  function renderRows() {
-    tbody.textContent = '';
+  function buildExercise(ex) {
+    var card = document.createElement('div');
+    card.className = 'ex-card';
+    card.setAttribute('data-ex-id', ex.id);
+
+    var head = document.createElement('div');
+    head.className = 'ex-head';
+
+    var nameInp = document.createElement('input');
+    nameInp.className = 'ex-name';
+    nameInp.type = 'text';
+    nameInp.setAttribute('data-field', 'name');
+    nameInp.setAttribute('placeholder', '운동 이름 (예: 스쿼트)');
+    nameInp.setAttribute('aria-label', '운동이름');
+    nameInp.setAttribute('autocomplete', 'off');
+    nameInp.setAttribute('autocapitalize', 'off');
+    nameInp.setAttribute('autocorrect', 'off');
+    nameInp.setAttribute('spellcheck', 'false');
+    nameInp.setAttribute('maxlength', '40');
+    nameInp.setAttribute('enterkeyhint', 'next');
+    nameInp.value = ex.name;
+    head.appendChild(nameInp);
+
+    var addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'ex-add';
+    addBtn.setAttribute('data-act', 'addEntry');
+    addBtn.setAttribute('aria-label', '이 운동에 줄 추가');
+    addBtn.textContent = '+ 줄 추가';
+    head.appendChild(addBtn);
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'ex-del';
+    delBtn.setAttribute('data-act', 'delExercise');
+    delBtn.setAttribute('aria-label', '운동 삭제');
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    head.appendChild(delBtn);
+
+    card.appendChild(head);
+
+    var table = document.createElement('table');
+    table.className = 'log entries';
+
+    var colgroup = document.createElement('colgroup');
+    var widths = [0, 62, 62, 44];
+    widths.forEach(function (w) {
+      var col = document.createElement('col');
+      if (w) col.style.width = w + 'px';
+      colgroup.appendChild(col);
+    });
+    table.appendChild(colgroup);
+
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    ['무게(kg)', '횟수', '세트수'].forEach(function (t) {
+      var th = document.createElement('th');
+      th.setAttribute('scope', 'col');
+      th.textContent = t;
+      htr.appendChild(th);
+    });
+    var thDel = document.createElement('th');
+    thDel.setAttribute('scope', 'col');
+    var sr = document.createElement('span');
+    sr.hidden = true;
+    sr.textContent = '삭제';
+    thDel.appendChild(sr);
+    htr.appendChild(thDel);
+    thead.appendChild(htr);
+    table.appendChild(thead);
+
+    var tb = document.createElement('tbody');
     var frag = document.createDocumentFragment();
-    rows.forEach(function (r) { frag.appendChild(buildRow(r)); });
-    tbody.appendChild(frag);
-    emptyBox.hidden = rows.length > 0;
+    ex.entries.forEach(function (entry) { frag.appendChild(buildEntryRow(entry)); });
+    tb.appendChild(frag);
+    table.appendChild(tb);
+    card.appendChild(table);
+
+    return card;
   }
 
-  function findRow(id) {
+  function renderExercises() {
+    exList.textContent = '';
+    var frag = document.createDocumentFragment();
+    exercises.forEach(function (ex) { frag.appendChild(buildExercise(ex)); });
+    exList.appendChild(frag);
+    emptyBox.hidden = exercises.length > 0;
+  }
+
+  function findExercise(id) {
     id = Number(id);
-    for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i];
+    for (var i = 0; i < exercises.length; i++) if (exercises[i].id === id) return exercises[i];
     return null;
   }
-
-  function addRow(focus) {
-    var r = { id: nextId++, name: '', weight: '', reps: '', sets: '' };
-    rows.push(r);
-    renderRows();
-    if (focus !== false) {
-      var tr = tbody.querySelector('tr[data-id="' + r.id + '"]');
-      if (tr) {
-        var inp = tr.querySelector('input');
-        if (inp) inp.focus();
-        if (tr.scrollIntoView) {
-          try { tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { tr.scrollIntoView(false); }
-        }
-      }
-    }
+  function indexOfExercise(id) {
+    id = Number(id);
+    for (var i = 0; i < exercises.length; i++) if (exercises[i].id === id) return i;
+    return -1;
+  }
+  function findEntry(ex, id) {
+    id = Number(id);
+    for (var i = 0; i < ex.entries.length; i++) if (ex.entries[i].id === id) return ex.entries[i];
+    return null;
+  }
+  function entryBlank(e) {
+    return !e.weight.trim() && !e.reps.trim() && !e.sets.trim();
+  }
+  function exerciseBlank(ex) {
+    if (ex.name.trim()) return false;
+    for (var i = 0; i < ex.entries.length; i++) if (!entryBlank(ex.entries[i])) return false;
+    return true;
   }
 
-  function deleteRow(id) {
-    id = Number(id);
-    var idx = -1;
-    for (var i = 0; i < rows.length; i++) if (rows[i].id === id) { idx = i; break; }
-    if (idx < 0) return;
-    var removed = rows[idx];
-    var dateAtDelete = selected;
-    rows.splice(idx, 1);
-    renderRows();
+  function focusInput(el) {
+    if (!el) return;
+    el.focus();
+    var row = el.closest ? el.closest('tr') : null;
+    var target = row || el;
+    if (target.scrollIntoView) {
+      try { target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { target.scrollIntoView(false); }
+    }
+  }
+  function focusEntryWeight(exId, entryId) {
+    var card = exList.querySelector('.ex-card[data-ex-id="' + exId + '"]');
+    if (!card) return;
+    var sel = entryId
+      ? 'tr[data-entry-id="' + entryId + '"] .cell-input[data-field="weight"]'
+      : '.cell-input[data-field="weight"]';
+    focusInput(card.querySelector(sel));
+  }
+
+  function addExercise() {
+    var last = exercises.length ? exercises[exercises.length - 1] : null;
+    if (last && exerciseBlank(last)) {
+      var existing = exList.querySelector('.ex-card[data-ex-id="' + last.id + '"] .ex-name');
+      if (existing) { focusInput(existing); return; }
+    }
+    var ex = { id: nextId++, name: '', entries: [{ id: nextId++, weight: '', reps: '', sets: '' }] };
+    exercises.push(ex);
+    renderExercises();
+    var card = exList.querySelector('.ex-card[data-ex-id="' + ex.id + '"]');
+    if (card) focusInput(card.querySelector('.ex-name'));
+  }
+
+  function addEntry(exId, focus) {
+    var ex = findExercise(exId);
+    if (!ex) return;
+    var entry = { id: nextId++, weight: '', reps: '', sets: '' };
+    ex.entries.push(entry);
+    renderExercises();
+    if (focus !== false) focusEntryWeight(ex.id, entry.id);
+  }
+
+  function removeExerciseAt(exIdx, dateAtDelete) {
+    var removedEx = exercises[exIdx];
+    var nm = removedEx.name.trim();
+    exercises.splice(exIdx, 1);
+    renderExercises();
     saveDay();
     updateCopyBtn();
-    var restore = { date: dateAtDelete, row: removed, idx: idx };
-    var label = removed.name.trim() ? '‘' + removed.name.trim() + '’ 행을 삭제했어요' : '행을 삭제했어요';
+    var label = nm ? '‘' + nm + '’ 운동을 삭제했어요' : '운동을 삭제했어요';
+    var restore = { date: dateAtDelete, ex: removedEx, idx: exIdx };
     toast(label, '실행 취소', function () {
       if (!restore || restore.date !== selected) return;
-      var at = Math.min(restore.idx, rows.length);
-      rows.splice(at, 0, restore.row);
+      var at = Math.min(restore.idx, exercises.length);
+      exercises.splice(at, 0, restore.ex);
       restore = null;
-      renderRows();
+      renderExercises();
+      saveDay();
+      updateCopyBtn();
+    }, 3600);
+  }
+
+  function deleteExercise(exId) {
+    var idx = indexOfExercise(exId);
+    if (idx < 0) return;
+    removeExerciseAt(idx, selected);
+  }
+
+  function deleteEntry(exId, entryId) {
+    var exIdx = indexOfExercise(exId);
+    if (exIdx < 0) return;
+    var ex = exercises[exIdx];
+    var eIdx = -1;
+    for (var i = 0; i < ex.entries.length; i++) if (ex.entries[i].id === Number(entryId)) { eIdx = i; break; }
+    if (eIdx < 0) return;
+    var dateAtDelete = selected;
+
+    if (ex.entries.length === 1) {
+      removeExerciseAt(exIdx, dateAtDelete);
+      return;
+    }
+
+    var removed = ex.entries[eIdx];
+    ex.entries.splice(eIdx, 1);
+    renderExercises();
+    saveDay();
+    updateCopyBtn();
+    var nm = ex.name.trim();
+    var label = nm ? '‘' + nm + '’ 한 줄을 삭제했어요' : '한 줄을 삭제했어요';
+    var restore = { date: dateAtDelete, exId: ex.id, entry: removed, idx: eIdx };
+    toast(label, '실행 취소', function () {
+      if (!restore || restore.date !== selected) return;
+      var target = findExercise(restore.exId);
+      if (!target) return;
+      var at = Math.min(restore.idx, target.entries.length);
+      target.entries.splice(at, 0, restore.entry);
+      restore = null;
+      renderExercises();
       saveDay();
       updateCopyBtn();
     }, 3600);
@@ -950,7 +1200,7 @@
         var ds = k.slice(PREFIX.length);
         if (!DATE_RE.test(ds)) continue;
         var d = readDay(ds);
-        if (d && hasContent(d)) data[ds] = { rows: d.rows, memo: d.memo };
+        if (d && hasContent(d)) data[ds] = { exercises: d.exercises, memo: d.memo };
       }
     } catch (e) { storageOk = false; }
     return data;
@@ -965,7 +1215,7 @@
     }
     var payload = {
       app: '운동일지',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       days: data
     };
@@ -996,7 +1246,7 @@
     Object.keys(days).forEach(function (k) {
       if (!DATE_RE.test(k)) return;
       var n = normalize(days[k]);
-      if (hasContent(n)) out[k] = { rows: n.rows, memo: n.memo };
+      if (hasContent(n)) out[k] = { exercises: n.exercises, memo: n.memo };
     });
     if (!Object.keys(out).length) throw new Error('empty backup');
     return out;
@@ -1124,58 +1374,100 @@
     selectDate(cell.getAttribute('data-date'));
   });
 
-  $('addBtn').addEventListener('click', function () { addRow(true); });
+  $('addBtn').addEventListener('click', function () { addExercise(); });
 
   copyBtn.addEventListener('click', function () {
     var src = copyBtn.getAttribute('data-src');
     if (!src) return;
     var d = readDay(src);
-    if (!d || !d.rows.length) { updateCopyBtn(); return; }
-    rows = d.rows.map(function (r) {
-      return { id: nextId++, name: r.name, weight: r.weight, reps: r.reps, sets: r.sets };
-    });
-    renderRows();
+    if (!d || !d.exercises.length) { updateCopyBtn(); return; }
+    exercises = runtimeExercises(d.exercises);
+    renderExercises();
     saveDay();
     toast(mdLabel(src, true) + ' 기록을 가져왔어요');
   });
 
-  tbody.addEventListener('input', function (e) {
+  exList.addEventListener('input', function (e) {
     var inp = e.target;
-    if (!inp || !inp.classList || !inp.classList.contains('cell-input')) return;
+    if (!inp || !inp.classList) return;
+    var card = inp.closest ? inp.closest('.ex-card') : null;
+    if (!card) return;
+    var ex = findExercise(card.getAttribute('data-ex-id'));
+    if (!ex) return;
+
+    if (inp.classList.contains('ex-name')) {
+      ex.name = inp.value;
+      saveDay();
+      updateCopyBtn();
+      return;
+    }
+    if (!inp.classList.contains('cell-input')) return;
     var tr = inp.closest('tr');
     if (!tr) return;
-    var row = findRow(tr.getAttribute('data-id'));
-    if (!row) return;
-    var field = inp.getAttribute('data-field');
-    row[field] = inp.value;
+    var entry = findEntry(ex, tr.getAttribute('data-entry-id'));
+    if (!entry) return;
+    entry[inp.getAttribute('data-field')] = inp.value;
     saveDay();
     updateCopyBtn();
   });
 
-  tbody.addEventListener('keydown', function (e) {
+  exList.addEventListener('keydown', function (e) {
     var inp = e.target;
-    if (!inp || !inp.classList || !inp.classList.contains('cell-input')) return;
+    if (!inp || !inp.classList) return;
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
-    e.preventDefault();
-    var tr = inp.closest('tr');
-    var field = inp.getAttribute('data-field');
-    var cells = Array.prototype.slice.call(tr.querySelectorAll('.cell-input'));
-    var idx = cells.indexOf(inp);
-    if (field === 'sets') {
-      var nextTr = tr.nextElementSibling;
-      if (nextTr) nextTr.querySelector('.cell-input').focus();
-      else addRow(true);
+
+    var card = inp.closest ? inp.closest('.ex-card') : null;
+    if (!card) return;
+    var ex = findExercise(card.getAttribute('data-ex-id'));
+    if (!ex) return;
+
+    if (inp.classList.contains('ex-name')) {
+      e.preventDefault();
+      if (!ex.entries.length) { addEntry(ex.id, true); return; }
+      focusEntryWeight(ex.id, ex.entries[0].id);
       return;
     }
-    if (cells[idx + 1]) cells[idx + 1].focus();
+    if (!inp.classList.contains('cell-input')) return;
+    e.preventDefault();
+
+    var tr = inp.closest('tr');
+    if (!tr) return;
+    var entry = findEntry(ex, tr.getAttribute('data-entry-id'));
+    if (!entry) return;
+    var field = inp.getAttribute('data-field');
+
+    if (field === 'weight') {
+      var reps = tr.querySelector('.cell-input[data-field="reps"]');
+      if (reps) reps.focus();
+      return;
+    }
+    if (field === 'reps') {
+      var sets = tr.querySelector('.cell-input[data-field="sets"]');
+      if (sets) sets.focus();
+      return;
+    }
+    if (field === 'sets') {
+      var idx = ex.entries.indexOf(entry);
+      var next = ex.entries[idx + 1];
+      if (next) focusEntryWeight(ex.id, next.id);
+      else addEntry(ex.id, true);
+    }
   });
 
-  tbody.addEventListener('click', function (e) {
-    var btn = e.target.closest ? e.target.closest('.del-btn') : null;
+  exList.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!btn) return;
-    var tr = btn.closest('tr');
-    if (!tr) return;
-    deleteRow(tr.getAttribute('data-id'));
+    var card = btn.closest('.ex-card');
+    if (!card) return;
+    var exId = card.getAttribute('data-ex-id');
+    var act = btn.getAttribute('data-act');
+    if (act === 'addEntry') { addEntry(exId, true); return; }
+    if (act === 'delExercise') { deleteExercise(exId); return; }
+    if (act === 'delEntry') {
+      var tr = btn.closest('tr');
+      if (!tr) return;
+      deleteEntry(exId, tr.getAttribute('data-entry-id'));
+    }
   });
 
   memoEl.addEventListener('input', function () {
